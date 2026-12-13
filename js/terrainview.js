@@ -144,12 +144,39 @@ async function setupThree() {
   resize();
 
   // Doppeltippen/-klick: Ort im Gelände wählen
-  let lastTap = 0;
-  renderer.domElement.addEventListener('pointerup', (e) => {
-    const now = performance.now();
-    if (now - lastTap < 350) pickLocation(e);
-    lastTap = now;
+  // Nur echte, kurze Einzeltipps zählen – kein Ziehen, Zoomen oder Mehrfinger-Gesten.
+  const el = renderer.domElement;
+  const downs = new Map();
+  let gesture = false; // seit dem ersten Finger war mehr als ein Zeiger beteiligt
+  let lastTap = null;
+  el.addEventListener('pointerdown', (e) => {
+    downs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
+    if (downs.size > 1) gesture = true;
   });
+  const release = (e, cancelled) => {
+    const d = downs.get(e.pointerId);
+    downs.delete(e.pointerId);
+    const wasGesture = gesture;
+    if (downs.size === 0) gesture = false;
+    if (cancelled || !d || wasGesture) {
+      lastTap = null;
+      return;
+    }
+    const now = performance.now();
+    const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+    if (moved > 8 || now - d.t > 300) {
+      lastTap = null;
+      return;
+    }
+    if (lastTap && now - lastTap.t < 400 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+      lastTap = null;
+      pickLocation(e);
+    } else {
+      lastTap = { x: e.clientX, y: e.clientY, t: now };
+    }
+  };
+  el.addEventListener('pointerup', (e) => release(e, false));
+  el.addEventListener('pointercancel', (e) => release(e, true));
 
   let looping = false;
   const tick = () => {

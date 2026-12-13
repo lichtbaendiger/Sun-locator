@@ -1,5 +1,5 @@
 // Service Worker: App-Dateien zwischenspeichern (zuerst Netz, sonst Cache).
-const CACHE = 'sunlocator-v1';
+const CACHE = 'sunlocator-v2';
 const SHELL = [
   './',
   'index.html',

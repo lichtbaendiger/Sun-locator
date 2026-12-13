@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#11151f">
+  <meta name="description" content="Sonnen- und Mondstand, Auf- und Untergang, blaue und goldene Stunde, Kameraansicht und 3D-Geländeschatten.">
+  <title>Sun Locator</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.min.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand"><span class="sun-dot"></span>Sun Locator</div>
+    <div id="loc-name" title="Gewählter Ort">–</div>
+  </header>
+
+  <main>
+    <!-- Hauptschirm: Karte + Daten -->
+    <section id="view-map" class="view active">
+      <div id="map"></div>
+      <div id="map-tools">
+        <form id="search-form" autocomplete="off">
+          <input id="search-input" type="search" placeholder="Ort suchen …" aria-label="Ort suchen">
+          <button type="submit" class="icon-btn" title="Suchen">🔍</button>
+        </form>
+        <button id="gps-btn" class="icon-btn" title="Mein Standort (GPS)">◎</button>
+        <ul id="search-results" hidden></ul>
+      </div>
+      <div id="legend">
+        <span><i style="background:#ffd23f"></i>Sonne</span>
+        <span><i style="background:#ff9a3c"></i>Aufgang</span>
+        <span><i style="background:#ff5a36"></i>Untergang</span>
+        <span><i style="background:#cfd8ff"></i>Mond</span>
+        <span><i style="background:#7f93ff"></i>Mond auf/unter</span>
+      </div>
+      <div id="panel" class="collapsed">
+        <button id="panel-handle" aria-label="Details ein-/ausblenden">
+          <span class="grip"></span>
+          <div id="panel-summary"></div>
+        </button>
+        <div id="panel-body"></div>
+      </div>
+    </section>
+
+    <!-- Kameraansicht -->
+    <section id="view-camera" class="view">
+      <video id="cam-video" playsinline muted autoplay></video>
+      <canvas id="cam-canvas"></canvas>
+      <div id="cam-start" class="overlay-center">
+        <p>Die Kamera zeigt Sonnen- und Mondbahn passend zur Blickrichtung (Kompass &amp; Lagesensor).</p>
+        <button id="cam-start-btn" class="primary">Kamera starten</button>
+        <button id="cam-nocam-btn" class="secondary">Ohne Kamera (nur Bahnen)</button>
+        <p class="hint" id="cam-msg"></p>
+      </div>
+      <div id="cam-info" class="hud"></div>
+      <button id="cam-settings-btn" class="icon-btn hud-btn" title="Einstellungen">⚙</button>
+      <div id="cam-settings" class="hud-panel" hidden>
+        <label>Bildwinkel (lange Seite): <b id="fov-val"></b>
+          <input id="fov-range" type="range" min="25" max="110" step="1">
+        </label>
+        <label>Kompass-Korrektur: <b id="cal-val"></b>
+          <input id="cal-range" type="range" min="-45" max="45" step="0.5">
+        </label>
+        <button id="cal-sun-btn" class="secondary">Auf Sonne kalibrieren</button>
+        <button id="cal-moon-btn" class="secondary">Auf Mond kalibrieren</button>
+        <p class="hint">Zum Kalibrieren Zeit auf „Jetzt“ stellen, Bildmitte (Fadenkreuz) genau auf Sonne bzw. Mond richten und Knopf drücken.</p>
+        <label class="check"><input id="grid-check" type="checkbox"> Höhenraster anzeigen</label>
+      </div>
+    </section>
+
+    <!-- 3D-Gelände -->
+    <section id="view-3d" class="view">
+      <div id="terrain-container"></div>
+      <div id="terrain-info" class="hud"></div>
+      <button id="terrain-settings-btn" class="icon-btn hud-btn" title="Einstellungen">⚙</button>
+      <div id="terrain-settings" class="hud-panel" hidden>
+        <label>Gebiet
+          <select id="terrain-size">
+            <option value="14">ca. 5 km</option>
+            <option value="13">ca. 10 km</option>
+            <option value="12" selected>ca. 20 km</option>
+            <option value="11">ca. 40 km</option>
+          </select>
+        </label>
+        <label>Oberfläche
+          <select id="terrain-texture">
+            <option value="osm" selected>OpenStreetMap</option>
+            <option value="relief">Höhenfarben</option>
+          </select>
+        </label>
+        <label>Überhöhung: <b id="exag-val"></b>
+          <input id="exag-range" type="range" min="1" max="3" step="0.1" value="1">
+        </label>
+        <label class="check"><input id="path-check" type="checkbox" checked> Sonnen-/Mondbahn zeigen</label>
+        <button id="terrain-reload" class="secondary">Gelände neu laden</button>
+      </div>
+      <div id="terrain-loading" class="overlay-center" hidden><div class="spinner"></div><p id="terrain-loading-text">Lade Gelände …</p></div>
+    </section>
+  </main>
+
+  <!-- Zeitsteuerung (für alle Ansichten) -->
+  <div id="timebar">
+    <div class="row">
+      <button id="day-prev" class="icon-btn small" title="Tag zurück">‹</button>
+      <input id="date-input" type="date" aria-label="Datum">
+      <button id="day-next" class="icon-btn small" title="Tag vor">›</button>
+      <span id="time-label">--:--</span>
+      <button id="now-btn" class="now">Jetzt</button>
+    </div>
+    <input id="time-range" type="range" min="0" max="1439" step="1" aria-label="Uhrzeit">
+  </div>
+
+  <nav id="tabs">
+    <button data-view="view-map" class="active"><span>🗺</span>Karte</button>
+    <button data-view="view-camera"><span>📷</span>Kamera</button>
+    <button data-view="view-3d"><span>⛰</span>3D</button>
+  </nav>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/suncalc.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

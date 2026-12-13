@@ -56,3 +56,9 @@ Lokal testen: `python3 -m http.server` im Projektordner und `http://localhost:80
   [three.js](https://threejs.org/) (MIT) – im Ordner `vendor/`
 - Kartendaten © OpenStreetMap-Mitwirkende (ODbL), Suche über Nominatim
 - Höhendaten: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, diverse offene Quellen)
+
+## Linkvorschau
+
+`og-image.png` (1200 × 630) wird über Open-Graph-Tags in `index.html` als Vorschaubild für Facebook, WhatsApp & Co.
+verwendet. Die Tags zeigen auf `https://lichtbaendiger.github.io/sun-locator/` – bei einer anderen Adresse
+(z. B. eigene Domain) dort anpassen. Die Vorlage des Bildes liegt in `icons/og-image-source.html`.

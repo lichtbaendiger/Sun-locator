@@ -120,7 +120,15 @@ async function setupThree() {
   camera = new THREE.PerspectiveCamera(50, 1, 10, 400000);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.maxPolarAngle = 88 * D2R;
-  controls.addEventListener('change', () => (needsRender = true));
+  // Immer um den gesetzten Ort drehen: kein Verschieben, Zoom Richtung Ort
+  controls.enablePan = false;
+  controls.zoomToCursor = false;
+  controls.rotateSpeed = 0.6;
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  controls.addEventListener('change', () => {
+    scalePin();
+    needsRender = true;
+  });
 
   hemi = new THREE.HemisphereLight(0xbfd8ff, 0x3a3020, 0.6);
   scene.add(hemi);
@@ -410,6 +418,24 @@ function placeCamera() {
   camera.near = Math.max(5, area.size / 5000);
   camera.far = area.size * 10;
   camera.updateProjectionMatrix();
+  controls.minDistance = area.size * 0.01;
+  controls.maxDistance = area.size * 2.5;
+  controls.update();
+  scalePin();
+}
+
+// Markergrösse an den Kameraabstand anpassen (bleibt auf dem Bildschirm etwa gleich gross)
+function scalePin() {
+  if (!pin) return;
+  const s = camera.position.distanceTo(controls.target) * 0.12;
+  pin.scale.set(s, s, s);
+}
+
+// Drehpunkt auf den Ort setzen; Blickwinkel und Abstand bleiben erhalten.
+function focusOn(x, y, z) {
+  const offset = camera.position.clone().sub(controls.target);
+  controls.target.set(x, y, z);
+  camera.position.set(x, y, z).add(offset);
   controls.update();
 }
 
@@ -426,9 +452,9 @@ function updatePin() {
     pin.add(stick, head);
     scene.add(pin);
   }
-  const s = area.size * 0.05;
-  pin.scale.set(s, s, s);
   pin.position.set(p.x, h, p.z);
+  focusOn(p.x, h, p.z);
+  scalePin();
   needsRender = true;
 }
 
@@ -579,7 +605,7 @@ function updateInfo(sp, mp) {
   $('terrain-info').innerHTML =
     `☀ <b>${sp.az.toFixed(1)}° ${compassName(sp.az)}</b> / <b>${sp.alt.toFixed(1)}°</b> &nbsp; ☾ <b>${mp.az.toFixed(0)}°</b> / <b>${mp.alt.toFixed(1)}°</b><br>` +
     `${status}${h != null ? ` · ${Math.round(h)} m ü. M.` : ''}<br>${win}<br>` +
-    '<span class="muted" style="font-size:11px">Ziehen: drehen · zwei Finger: zoomen/verschieben · Doppeltippen: Ort wählen</span>';
+    '<span class="muted" style="font-size:11px">Ziehen: um den Ort drehen · zwei Finger/Mausrad: zoomen · Doppeltippen: Ort wählen</span>';
 }
 
 // ---------- Öffentliche Schnittstelle ----------

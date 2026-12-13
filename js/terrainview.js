@@ -11,7 +11,7 @@ const SEG = 255; // Gitterauflösung des Meshes
 
 let THREE, OrbitControls;
 let renderer, scene, camera, controls, sunLight, moonLight, hemi;
-let terrainMesh, pin, pathGroup, sunBall, moonBall;
+let terrainMesh, pin;
 let container;
 let visible = false;
 let needsRender = true;
@@ -117,7 +117,7 @@ async function setupThree() {
   container.appendChild(renderer.domElement);
 
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(50, 1, 10, 400000);
+  camera = new THREE.PerspectiveCamera(55, 1, 10, 400000);
   controls = new OrbitControls(camera, renderer.domElement);
   controls.maxPolarAngle = 88 * D2R;
   // Immer um den gesetzten Ort drehen: kein Verschieben, Zoom Richtung Ort
@@ -145,8 +145,6 @@ async function setupThree() {
   scene.add(moonLight);
   scene.add(moonLight.target);
 
-  pathGroup = new THREE.Group();
-  scene.add(pathGroup);
 
   new ResizeObserver(resize).observe(container);
   resize();
@@ -213,6 +211,8 @@ function resize() {
   const h = container.clientHeight || 1;
   renderer.setSize(w, h);
   camera.aspect = w / h;
+  // Drehpunkt etwas unterhalb der Bildmitte, damit mehr Himmel (Sonnenbahn) sichtbar ist
+  camera.setViewOffset(w, h, 0, -h * 0.12, w, h);
   camera.updateProjectionMatrix();
   needsRender = true;
 }
@@ -414,12 +414,14 @@ function placeCamera() {
   const p = latLngToXZ(state.location.lat, state.location.lng);
   const h = (heightAt(p.x, p.z) ?? 0) * exaggeration;
   controls.target.set(p.x, h, p.z);
-  camera.position.set(p.x - area.size * 0.15, h + area.size * 0.3, p.z + area.size * 0.5);
+  // Von der sonnenabgewandten Seite (Nordhalbkugel: von Norden) Richtung Sonnenbahn blicken
+  const side = state.location.lat >= 0 ? -1 : 1; // -z = Norden
+  camera.position.set(p.x + area.size * 0.1, h + area.size * 0.16, p.z + side * area.size * 0.72);
   camera.near = Math.max(5, area.size / 5000);
   camera.far = area.size * 10;
   camera.updateProjectionMatrix();
   controls.minDistance = area.size * 0.01;
-  controls.maxDistance = area.size * 2.5;
+  controls.maxDistance = area.size * 3;
   controls.update();
   scalePin();
 }
@@ -474,6 +476,13 @@ function skyFor(alt) {
   return c;
 }
 
+// Bei Überhöhung k wären Schatten k-mal zu lang. Damit die Schatten am Boden der Wirklichkeit
+// entsprechen, wird die Lichthöhe angepasst: tan(h') = k · tan(h).
+function effectiveAlt(alt) {
+  if (exaggeration === 1 || alt <= 0) return alt;
+  return Math.atan(exaggeration * Math.tan(alt * D2R)) / D2R;
+}
+
 function updateSun() {
   if (!area || !terrainMesh) return;
   const { lat, lng } = state.location;
@@ -483,7 +492,7 @@ function updateSun() {
   const dist = area.size * 2.5 + area.maxH * exaggeration;
 
   // Sonne
-  const sd = dirVec(sp.az, Math.max(sp.alt, 0.3));
+  const sd = dirVec(sp.az, effectiveAlt(Math.max(sp.alt, 0.3)));
   sunLight.position.copy(center).addScaledVector(sd, dist);
   sunLight.target.position.copy(center);
   const dayF = Math.max(0, Math.min(1, (sp.alt + 0.5) / 6));
@@ -493,7 +502,7 @@ function updateSun() {
 
   // Mond (ohne Schatten, nur Aufhellung bei Nacht)
   const mi = moonIllum(state.date);
-  const md = dirVec(mp.az, Math.max(mp.alt, 0.3));
+  const md = dirVec(mp.az, effectiveAlt(Math.max(mp.alt, 0.3)));
   moonLight.position.copy(center).addScaledVector(md, dist);
   moonLight.target.position.copy(center);
   moonLight.intensity = mp.alt > 0 && sp.alt < 0 ? 0.35 * mi.fraction : 0;
@@ -505,56 +514,224 @@ function updateSun() {
   const amb = sp.alt > 0 ? 0.55 : sp.alt > -6 ? 0.2 + 0.35 * ((sp.alt + 6) / 6) : sp.alt > -18 ? 0.06 + 0.14 * ((sp.alt + 18) / 12) : 0.06;
   hemi.intensity = amb;
 
-  updatePaths(sp, mp);
+  updateSky(sp, mp);
   updateInfo(sp, mp);
   needsRender = true;
 }
 
-function updatePaths(sp, mp) {
-  while (pathGroup.children.length) {
-    const c = pathGroup.children.pop();
-    c.geometry && c.geometry.dispose();
-    c.material && c.material.dispose();
+// ---------- Himmelskugel mit Sonnen- und Mondbahn ----------
+let skyStatic = null; // Kugel, Raster, Bahnen (ändern sich nur mit Tag/Ort)
+let skyStaticKey = '';
+let skyDynamic = null; // aktuelle Sonne/Mond
+let skyBase = null;
+let skyR = 1;
+
+function disposeTree(obj) {
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      if (o.material.map) o.material.map.dispose();
+      o.material.dispose();
+    }
+  });
+}
+
+function textSprite(text, color, height) {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 96;
+  const g = c.getContext('2d');
+  g.font = 'bold 64px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineWidth = 10;
+  g.strokeStyle = 'rgba(0,0,0,0.85)';
+  g.strokeText(text, 128, 50);
+  g.fillStyle = color;
+  g.fillText(text, 128, 50);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+  sp.scale.set(height * (256 / 96), height, 1);
+  return sp;
+}
+
+// Punkt auf der Himmelskugel (relativ zum Ort)
+function skyPoint(az, alt, r = skyR) {
+  return dirVec(az, alt).multiplyScalar(r);
+}
+
+function tube(points, color, radius, opacity = 1) {
+  if (points.length < 2) return null;
+  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+  const geo = new THREE.TubeGeometry(curve, Math.max(8, points.length * 3), radius, 8, false);
+  const mat = new THREE.MeshBasicMaterial({ color, fog: false, transparent: opacity < 1, opacity });
+  return new THREE.Mesh(geo, mat);
+}
+
+function sunColor(alt) {
+  if (alt > 6) return 0xffd23f;
+  if (alt > -4) return 0xf29a2e;
+  return 0x4f74ff;
+}
+
+function buildSkyStatic() {
+  const { lat, lng } = state.location;
+  const g = new THREE.Group();
+  const R = skyR;
+
+  // Halbkugel als „Himmel“
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(R, 72, 24, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xa8c8ff, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false, fog: false }),
+  );
+  dome.renderOrder = -1;
+  g.add(dome);
+
+  // Raster: Horizont, Höhenkreise (30°, 60°), Azimutlinien alle 30°
+  const gridPts = [];
+  const horizonPts = [];
+  for (let a = 0; a < 360; a += 3) {
+    horizonPts.push(skyPoint(a, 0), skyPoint(a + 3, 0));
+    for (const h of [30, 60]) gridPts.push(skyPoint(a, h), skyPoint(a + 3, h));
   }
-  pathGroup.visible = showPaths;
-  if (!showPaths) return;
+  for (let a = 0; a < 360; a += 30) {
+    for (let h = 0; h < 90; h += 5) gridPts.push(skyPoint(a, h), skyPoint(a, h + 5));
+  }
+  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(gridPts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, fog: false, depthWrite: false })));
+  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(horizonPts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, fog: false })));
+
+  // Himmelsrichtungen
+  for (const [a, t, col] of [[0, 'N', '#ff6b6b'], [90, 'O', '#ffffff'], [180, 'S', '#ffffff'], [270, 'W', '#ffffff']]) {
+    const sp = textSprite(t, col, R * 0.07);
+    sp.position.copy(skyPoint(a, 3, R * 1.02));
+    g.add(sp);
+  }
+
+  // Sonnenbahn, nach Licht eingefärbt (Tag / goldene / blaue Stunde)
+  const sunPath = dayPath(state.date, lat, lng, 'sun', 4);
+  let run = [];
+  let runColor = null;
+  const flush = () => {
+    const m = tube(run, runColor, R * 0.006);
+    if (m) g.add(m);
+    run = [];
+  };
+  for (const pt of sunPath) {
+    if (pt.alt < -6) {
+      if (run.length) flush();
+      runColor = null;
+      continue;
+    }
+    const col = sunColor(pt.alt);
+    const p = skyPoint(pt.az, pt.alt);
+    if (runColor !== null && col !== runColor) {
+      run.push(p);
+      flush();
+    }
+    runColor = col;
+    run.push(p);
+  }
+  if (run.length) flush();
+
+  // Mondbahn
+  const moonPath = dayPath(state.date, lat, lng, 'moon', 6);
+  let mrun = [];
+  for (const pt of moonPath) {
+    if (pt.alt > -1) mrun.push(skyPoint(pt.az, pt.alt));
+    else if (mrun.length) {
+      const m = tube(mrun, 0xcfd8ff, R * 0.004, 0.85);
+      if (m) g.add(m);
+      mrun = [];
+    }
+  }
+  if (mrun.length) {
+    const m = tube(mrun, 0xcfd8ff, R * 0.004, 0.85);
+    if (m) g.add(m);
+  }
+
+  // Stundenmarken
+  const dotGeo = new THREE.SphereGeometry(R * 0.011, 12, 8);
+  for (const pt of sunPath) {
+    if (pt.min % 60 !== 0 || pt.alt < -6) continue;
+    const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xffe680, fog: false }));
+    dot.position.copy(skyPoint(pt.az, pt.alt));
+    g.add(dot);
+    const lab = textSprite(`${pt.t.getHours()}h`, '#ffe680', R * 0.045);
+    lab.position.copy(skyPoint(pt.az, pt.alt + 3.5));
+    g.add(lab);
+  }
+  for (const pt of moonPath) {
+    if (pt.min % 60 !== 0 || pt.alt < 0) continue;
+    const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xcfd8ff, fog: false }));
+    dot.position.copy(skyPoint(pt.az, pt.alt));
+    dot.scale.setScalar(0.7);
+    g.add(dot);
+  }
+  return g;
+}
+
+function updateSky(sp, mp) {
   const { lat, lng } = state.location;
   const p = latLngToXZ(lat, lng);
-  const base = new THREE.Vector3(p.x, (heightAt(p.x, p.z) ?? 0) * exaggeration, p.z);
-  const R = area.size * 0.42;
-
-  const addPath = (body, color) => {
-    const path = dayPath(state.date, lat, lng, body, 5);
-    let seg = [];
-    const flush = () => {
-      if (seg.length > 1) {
-        const g = new THREE.BufferGeometry().setFromPoints(seg);
-        pathGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9, fog: false })));
-      }
-      seg = [];
-    };
-    for (const pt of path) {
-      if (pt.alt > -1) seg.push(base.clone().addScaledVector(dirVec(pt.az, pt.alt), R));
-      else flush();
+  const baseY = (heightAt(p.x, p.z) ?? 0) * exaggeration;
+  // Kugel so gross, dass das ganze Gelände darin liegt
+  skyR = area.size * 1.05;
+  const key = `${state.date.toDateString()}|${lat}|${lng}|${loadedKey}|${exaggeration}`;
+  if (!skyBase) {
+    skyBase = new THREE.Group();
+    scene.add(skyBase);
+  }
+  skyBase.position.set(p.x, baseY, p.z);
+  skyBase.visible = showPaths;
+  if (key !== skyStaticKey) {
+    if (skyStatic) {
+      skyBase.remove(skyStatic);
+      disposeTree(skyStatic);
     }
-    flush();
-    // Stundenpunkte
-    const dots = path.filter((pt) => pt.min % 60 === 0 && pt.alt > 0).map((pt) => base.clone().addScaledVector(dirVec(pt.az, pt.alt), R));
-    if (dots.length) {
-      const g = new THREE.BufferGeometry().setFromPoints(dots);
-      pathGroup.add(new THREE.Points(g, new THREE.PointsMaterial({ color, size: 6, sizeAttenuation: false, fog: false })));
+    skyStatic = buildSkyStatic();
+    skyBase.add(skyStatic);
+    skyStaticKey = key;
+  }
+  if (skyDynamic) {
+    skyBase.remove(skyDynamic);
+    disposeTree(skyDynamic);
+  }
+  skyDynamic = new THREE.Group();
+  const R = skyR;
+  if (mp.alt > -1) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(R * 0.025, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe8edff, fog: false }));
+    m.position.copy(skyPoint(mp.az, mp.alt));
+    skyDynamic.add(m);
+  }
+  if (sp.alt > -6) {
+    const pos = skyPoint(sp.az, sp.alt);
+    const s = new THREE.Mesh(new THREE.SphereGeometry(R * 0.035, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffd23f, fog: false }));
+    s.position.copy(pos);
+    skyDynamic.add(s);
+    const gc = document.createElement('canvas');
+    gc.width = gc.height = 64;
+    const gg = gc.getContext('2d');
+    const grad = gg.createRadialGradient(32, 32, 4, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,220,100,0.9)');
+    grad.addColorStop(1, 'rgba(255,200,60,0)');
+    gg.fillStyle = grad;
+    gg.fillRect(0, 0, 64, 64);
+    const gtex = new THREE.CanvasTexture(gc);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex, transparent: true, depthWrite: false, fog: false }));
+    glow.scale.set(R * 0.2, R * 0.2, 1);
+    glow.position.copy(pos);
+    skyDynamic.add(glow);
+    // Sonnenstrahl vom Ort zur Sonne
+    if (sp.alt > 0) {
+      const ray = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), pos]),
+        new THREE.LineBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.6, fog: false }),
+      );
+      skyDynamic.add(ray);
     }
-  };
-  addPath('sun', 0xffd23f);
-  addPath('moon', 0xcfd8ff);
-
-  const ball = (pos, color, size) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(size, 20, 14), new THREE.MeshBasicMaterial({ color, fog: false }));
-    m.position.copy(pos);
-    pathGroup.add(m);
-  };
-  if (sp.alt > -1) ball(base.clone().addScaledVector(dirVec(sp.az, sp.alt), R), 0xffd23f, area.size * 0.018);
-  if (mp.alt > -1) ball(base.clone().addScaledVector(dirVec(mp.az, mp.alt), R), 0xe8edff, area.size * 0.012);
+  }
+  skyBase.add(skyDynamic);
 }
 
 // Tageswerte für den Standort unter Berücksichtigung des Geländes (gecached)

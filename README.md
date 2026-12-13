@@ -23,7 +23,9 @@ mit Bergschatten. Karten: [OpenStreetMap](https://www.openstreetmap.org/copyrigh
 
 **3D-Gelände**
 - Höhenmodell (AWS Terrain Tiles / Terrarium) mit OpenStreetMap-Textur oder Höhenfarben, 5–40 km Gebiet
-- Echter Schattenwurf der Berge für den eingestellten Sonnenstand, Sonnen- und Mondbahn als Kuppel
+- Echter Schattenwurf der Berge für den eingestellten Sonnenstand; bei Überhöhung wird der Lichtwinkel so angepasst,
+  dass die Schatten so lang bleiben wie in Wirklichkeit
+- Himmelskugel um den Ort mit Sonnenbahn (Tag / goldene / blaue Stunde), Mondbahn, Stundenmarken und Himmelsrichtungen
 - Anzeige, ob der Standort im Geländeschatten liegt, und wann dort heute tatsächlich direkte Sonne ist
 - Doppeltippen ins Gelände wählt einen neuen Ort
 

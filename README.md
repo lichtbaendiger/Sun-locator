@@ -34,13 +34,12 @@ mit Bergschatten. Karten: [OpenStreetMap](https://www.openstreetmap.org/copyrigh
 
 ## Nutzung
 
-Die App ist rein statisch (HTML/JS, keine Build-Schritte). Kamera, Kompass und GPS funktionieren nur über **HTTPS**.
+Die App läuft direkt im Browser: **https://lichtbaendiger.github.io/Sun-locator/**
 
-Mit GitHub Pages: *Settings → Pages → Source: Deploy from a branch → `main` / `(root)`*.
-Danach ist die App unter `https://lichtbaendiger.github.io/Sun-locator/` erreichbar und kann auf Android über
-„Zum Startbildschirm hinzufügen“ wie eine App installiert werden.
+Auf Android lässt sie sich über „Zum Startbildschirm hinzufügen“ wie eine App installieren.
+Kamera, Kompass und GPS funktionieren nur über HTTPS (bei GitHub Pages gegeben).
 
-Lokal testen: `python3 -m http.server` im Projektordner und `http://localhost:8000` öffnen
+Lokal testen (rein statisch, kein Build nötig): `python3 -m http.server` im Projektordner und `http://localhost:8000` öffnen
 (localhost gilt als sicherer Ursprung).
 
 ## Hinweise
@@ -60,5 +59,5 @@ Lokal testen: `python3 -m http.server` im Projektordner und `http://localhost:80
 ## Linkvorschau
 
 `og-image.png` (1200 × 630) wird über Open-Graph-Tags in `index.html` als Vorschaubild für Facebook, WhatsApp & Co.
-verwendet. Die Tags zeigen auf `https://lichtbaendiger.github.io/sun-locator/` – bei einer anderen Adresse
+verwendet. Die Tags zeigen auf `https://lichtbaendiger.github.io/Sun-locator/` – bei einer anderen Adresse
 (z. B. eigene Domain) dort anpassen. Die Vorlage des Bildes liegt in `icons/og-image-source.html`.

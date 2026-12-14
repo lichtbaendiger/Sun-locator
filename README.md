@@ -13,6 +13,7 @@ mit Bergschatten. Karten: [OpenStreetMap](https://www.openstreetmap.org/copyrigh
 - Kompass-Knopf: Karte dreht sich mit dem Handy (Blickrichtung oben); Labels und Knöpfe bleiben aufrecht
 - Daten: Azimut, Höhe, Schattenlänge, Dämmerungen, Auf-/Untergang mit Richtung, Sonnenhöchststand, Tageslänge,
   Mondphase, Beleuchtung, Entfernung
+- Mondsymbole zeigen in allen Ansichten die aktuelle Phase; die beleuchtete Seite zeigt zur Sonne
 - Blaue Stunde (Sonne −6° bis −4°) und goldene Stunde (−4° bis +6°) morgens und abends
 
 **Kamera**

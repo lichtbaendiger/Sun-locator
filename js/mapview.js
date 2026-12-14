@@ -4,7 +4,7 @@ import { state, subscribe, setLocation } from './state.js';
 import { requestCompass, watchHeading } from './compass.js';
 import {
   sunPos, moonPos, dayTimes, moonTimes, moonIllum, dayPath, destination, valid,
-  fmtTime, fmtAz, fmtAlt, fmtDuration, compassName,
+  fmtTime, fmtAz, fmtAlt, fmtDuration, compassName, moonSVG, brightLimbAngle,
 } from './astro.js';
 
 const $ = (id) => document.getElementById(id);
@@ -361,13 +361,23 @@ function drawOverlay() {
 
   // Aktuelle Positionen (gemäss Schieberegler)
   const mp = moonPos(date, lat, lng);
+  const sp = sunPos(date, lat, lng);
   overlay.addLayer(ray(lat, lng, mp.az, R, COLORS.moon, { weight: 3, opacity: mp.alt > 0 ? 0.95 : 0.4, dash: mp.alt > 0 ? null : '4 8' }));
+  // Mond mit aktueller Phase; auf der Karte zeigt die beleuchtete Seite zum Sonnensymbol
+  const mi = moonIllum(date);
+  const moonLL = destination(lat, lng, mp.az, mp.alt > 0 ? R * (1 - mp.alt / 90) : R);
+  const sunLL = destination(lat, lng, sp.az, sp.alt > 0 ? R * (1 - sp.alt / 90) : R);
+  const a = map.latLngToLayerPoint(moonLL);
+  const b = map.latLngToLayerPoint(sunLL);
+  const limb = a.distanceTo(b) > 1 ? (Math.atan2(b.x - a.x, -(b.y - a.y)) * 180) / Math.PI : brightLimbAngle(mp, sp);
+  const moonIcon = moonSVG(mi.fraction, limb, 24, mp.alt > 0 ? 1 : 0.5);
   overlay.addLayer(
-    L.circleMarker(destination(lat, lng, mp.az, mp.alt > 0 ? R * (1 - mp.alt / 90) : R), {
-      radius: 7, color: '#000', weight: 2, fillColor: COLORS.moon, fillOpacity: mp.alt > 0 ? 1 : 0.35, interactive: false,
+    L.marker(moonLL, {
+      interactive: false,
+      zIndexOffset: 500,
+      icon: L.divIcon({ className: '', html: moonIcon, iconSize: [24, 24], iconAnchor: [12, 12] }),
     }),
   );
-  const sp = sunPos(date, lat, lng);
   overlay.addLayer(ray(lat, lng, sp.az, R * 1.15, COLORS.sun, { weight: 5, opacity: sp.alt > 0 ? 1 : 0.4, dash: sp.alt > 0 ? null : '4 8' }));
   overlay.addLayer(
     L.circleMarker(destination(lat, lng, sp.az, sp.alt > 0 ? R * (1 - sp.alt / 90) : R), {

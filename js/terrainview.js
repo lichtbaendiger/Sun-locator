@@ -701,7 +701,27 @@ function updateSky(sp, mp) {
   skyDynamic = new THREE.Group();
   const R = skyR;
   if (mp.alt > -1) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(R * 0.025, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe8edff, fog: false }));
+    // Mondkugel wird von der (wahren) Sonnenrichtung beleuchtet -> zeigt die richtige Phase
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { sunDir: { value: dirVec(sp.az, sp.alt).normalize() } },
+      vertexShader: `
+        varying vec3 vN;
+        void main() {
+          vN = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 sunDir;
+        varying vec3 vN;
+        void main() {
+          float l = dot(normalize(vN), sunDir);
+          float lit = smoothstep(-0.03, 0.03, l);
+          vec3 dark = vec3(0.20, 0.22, 0.30);
+          vec3 bright = vec3(0.94, 0.95, 1.0) * (0.85 + 0.15 * clamp(l, 0.0, 1.0));
+          gl_FragColor = vec4(mix(dark, bright, lit), 1.0);
+        }`,
+    });
+    const m = new THREE.Mesh(new THREE.SphereGeometry(R * 0.04, 40, 28), mat);
     m.position.copy(skyPoint(mp.az, mp.alt));
     skyDynamic.add(m);
   }

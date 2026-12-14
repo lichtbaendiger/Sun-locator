@@ -38,17 +38,18 @@ function withDayOfYear(d, idx) {
   return n;
 }
 
-// Schieberegler-Eingaben höchstens einmal pro Bild anwenden (flüssiges Scrollen)
-let pendingFn = null;
+// Schieberegler-Eingaben höchstens einmal pro Bild anwenden (flüssiges Scrollen).
+// Je Regler wird nur die letzte Eingabe behalten; verschiedene Regler gehen nicht verloren.
+const pending = new Map();
 let rafId = 0;
-function schedule(fn) {
-  pendingFn = fn;
+function schedule(key, fn) {
+  pending.set(key, fn);
   if (rafId) return;
   rafId = requestAnimationFrame(() => {
     rafId = 0;
-    const f = pendingFn;
-    pendingFn = null;
-    if (f) f();
+    const fns = [...pending.values()];
+    pending.clear();
+    fns.forEach((f) => f());
   });
 }
 
@@ -134,11 +135,11 @@ function render() {
 export function initTimebar() {
   $('time-range').addEventListener('input', (e) => {
     const v = +e.target.value;
-    schedule(() => setDate(withMinutes(state.date, v)));
+    schedule('time', () => setDate(withMinutes(state.date, v)));
   });
   $('year-range').addEventListener('input', (e) => {
     const v = +e.target.value;
-    schedule(() => setDate(withDayOfYear(state.date, v)));
+    schedule('year', () => setDate(withDayOfYear(state.date, v)));
   });
   $('date-input').addEventListener('change', (e) => {
     const v = e.target.value;

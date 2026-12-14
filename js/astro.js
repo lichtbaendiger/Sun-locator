@@ -153,3 +153,47 @@ export function skyColor(alt) {
   if (alt >= -18) return '#121a38';
   return '#0a0e1e';
 }
+
+// ---------- Mondphase zeichnen ----------
+
+// SVG-Pfad der beleuchteten Fläche auf einer Scheibe mit Radius 1 (Mittelpunkt 0,0).
+// Beleuchtete Seite zeigt nach rechts (+x); fraction = beleuchteter Anteil 0..1.
+export function moonLitPath(fraction) {
+  const k = Math.max(0, Math.min(1, fraction));
+  const rx = Math.abs(1 - 2 * k).toFixed(4);
+  const sweep = k > 0.5 ? 1 : 0; // Terminator links (Halbmond+) oder rechts (Sichel)
+  return `M0 -1 A1 1 0 0 1 0 1 A${rx} 1 0 0 ${sweep} 0 -1 Z`;
+}
+
+function vec(az, alt) {
+  const a = (az * Math.PI) / 180;
+  const h = (alt * Math.PI) / 180;
+  return [Math.sin(a) * Math.cos(h), Math.cos(a) * Math.cos(h), Math.sin(h)];
+}
+
+// Richtung der beleuchteten Mondseite für einen Betrachter, der den Mond anschaut:
+// Grad im Uhrzeigersinn ab „oben“ (Zenitrichtung). Ergibt sich aus der Richtung zur Sonne.
+export function brightLimbAngle(moon, sun) {
+  const m = vec(moon.az, moon.alt);
+  const s = vec(sun.az, sun.alt);
+  const ms = m[0] * s[0] + m[1] * s[1] + m[2] * s[2];
+  const t = [s[0] - ms * m[0], s[1] - ms * m[1], s[2] - ms * m[2]]; // zur Sonne, tangential
+  let u = [-m[2] * m[0], -m[2] * m[1], 1 - m[2] * m[2]]; // Zenit, tangential
+  const ul = Math.hypot(u[0], u[1], u[2]);
+  if (ul < 1e-6) u = [Math.sin((moon.az * Math.PI) / 180), Math.cos((moon.az * Math.PI) / 180), 0];
+  else u = u.map((v) => v / ul);
+  // rechts = Blickrichtung × oben
+  const r = [m[1] * u[2] - m[2] * u[1], m[2] * u[0] - m[0] * u[2], m[0] * u[1] - m[1] * u[0]];
+  const x = t[0] * r[0] + t[1] * r[1] + t[2] * r[2];
+  const y = t[0] * u[0] + t[1] * u[1] + t[2] * u[2];
+  return (Math.atan2(x, y) * 180) / Math.PI;
+}
+
+// Mond als SVG (für die Karte): dunkle Scheibe mit beleuchteter Phase.
+export function moonSVG(fraction, limbDeg, size, opacity = 1) {
+  return `<svg width="${size}" height="${size}" viewBox="-1.15 -1.15 2.3 2.3" style="opacity:${opacity};display:block">` +
+    `<circle r="1.08" fill="#000" fill-opacity=".55"/>` +
+    `<circle r="1" fill="#3a4058"/>` +
+    `<path d="${moonLitPath(fraction)}" fill="#eef2ff" transform="rotate(${limbDeg - 90})"/>` +
+    `</svg>`;
+}

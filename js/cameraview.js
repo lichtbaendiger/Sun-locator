@@ -1,6 +1,6 @@
 // Kameraansicht: Livebild mit eingeblendeter Sonnen- und Mondbahn, nachgeführt über Kompass/Lagesensor.
 import { state, subscribe, settings } from './state.js';
-import { sunPos, moonPos, dayPath, compassName, fmtTime, valid } from './astro.js';
+import { sunPos, moonPos, moonIllum, moonLitPath, dayPath, compassName, fmtTime, valid } from './astro.js';
 
 const $ = (id) => document.getElementById(id);
 const D2R = Math.PI / 180;
@@ -398,14 +398,30 @@ function draw() {
   const md = dirFromAzAlt(mp.az, mp.alt);
   const mpp = P.project(md);
   if (mpp) {
-    ctx.fillStyle = '#e8edff';
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = 2;
+    // Richtung der beleuchteten Seite auf dem Bildschirm: kleiner Schritt vom Mond Richtung Sonne
+    const sdir = dirFromAzAlt(sp.az, sp.alt);
+    const ms = dot(sdir, md);
+    const t = norm([sdir[0] - ms * md[0], sdir[1] - ms * md[1], sdir[2] - ms * md[2]]);
+    const q = P.project(norm([md[0] + 0.01 * t[0], md[1] + 0.01 * t[1], md[2] + 0.01 * t[2]]));
+    const limb = q ? Math.atan2(q.x - mpp.x, -(q.y - mpp.y)) : 0;
+    const frac = moonIllum(state.date).fraction;
+    const r = 15;
+    ctx.save();
+    ctx.translate(mpp.x, mpp.y);
     ctx.beginPath();
-    ctx.arc(mpp.x, mpp.y, 12, 0, Math.PI * 2);
+    ctx.arc(0, 0, r + 2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fill();
-    ctx.stroke();
-    label(`Mond ${fmtTime(state.date)}`, mpp.x, mpp.y + 24, '#e8edff');
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#3a4058';
+    ctx.fill();
+    ctx.rotate(limb - Math.PI / 2);
+    ctx.scale(r, r);
+    ctx.fillStyle = '#eef2ff';
+    ctx.fill(new Path2D(moonLitPath(frac)));
+    ctx.restore();
+    label(`Mond ${fmtTime(state.date)} · ${Math.round(frac * 100)} %`, mpp.x, mpp.y + 27, '#e8edff');
   }
   edgeArrow(P, md, W, H, '#cfd8ff', 'Mond');
 

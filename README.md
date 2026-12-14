@@ -10,6 +10,7 @@ mit Bergschatten. Karten: [OpenStreetMap](https://www.openstreetmap.org/copyrigh
 - Ort per Tippen in die Karte, Verschieben der Markierung, Suche (Nominatim) oder GPS
 - Richtungen von Sonnenaufgang/-untergang, Mondaufgang/-untergang und aktuellem Sonnen-/Mondstand
 - Sonnen- und Mondbahn als Polardiagramm um den Standort (Abstand zum Mittelpunkt = 90° − Höhe), mit Stundenmarken
+- Kompass-Knopf: Karte dreht sich mit dem Handy (Blickrichtung oben); Labels und Knöpfe bleiben aufrecht
 - Daten: Azimut, Höhe, Schattenlänge, Dämmerungen, Auf-/Untergang mit Richtung, Sonnenhöchststand, Tageslänge,
   Mondphase, Beleuchtung, Entfernung
 - Blaue Stunde (Sonne −6° bis −4°) und goldene Stunde (−4° bis +6°) morgens und abends
@@ -28,6 +29,7 @@ mit Bergschatten. Karten: [OpenStreetMap](https://www.openstreetmap.org/copyrigh
 - Himmelskugel um den Ort mit Sonnenbahn (Tag / goldene / blaue Stunde), Mondbahn, Stundenmarken und Himmelsrichtungen
 - Anzeige, ob der Standort im Geländeschatten liegt, und wann dort heute tatsächlich direkte Sonne ist
 - Doppeltippen ins Gelände wählt einen neuen Ort
+- Kompass-Knopf: Blickrichtung der 3D-Ansicht folgt dem Handy (Neigen und Zoomen bleiben frei)
 
 **Zeit:** Auf allen Schirmen über Datum und Schieberegler einstellbar (Farbverlauf = Tag, goldene/blaue Stunde, Nacht).
 Darunter ein Jahres-Schieberegler (Farbverlauf = Tageslänge), um bei gleicher Uhrzeit schnell durch die Jahreszeiten zu scrollen;

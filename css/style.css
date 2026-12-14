@@ -59,7 +59,22 @@ main { position: relative; overflow: hidden; min-height: 0; }
 
 /* Karte */
 #view-map.active { display: flex; flex-direction: column; }
-#map { flex: 1; min-height: 120px; background: #222; }
+#map-wrap { flex: 1; min-height: 120px; position: relative; overflow: hidden; background: #1b1f2a; }
+#map { position: absolute; inset: 0; background: #222; }
+#map.rotating { inset: auto; transform-origin: 50% 50%; }
+#map .lbl { display: inline-block; transform: rotate(var(--unrot, 0deg)); }
+#map-zoom { position: absolute; left: 10px; bottom: 26px; z-index: 900; display: flex; flex-direction: column; gap: 6px; }
+#map-zoom .icon-btn { font-size: 22px; }
+#map-attrib { position: absolute; right: 0; bottom: 0; z-index: 900; font-size: 10px; background: #11151fcc; color: var(--muted); padding: 1px 6px; border-top-left-radius: 6px; }
+#map-attrib a { color: #9fc0ff; }
+/* Kompass-Knopf: Nadel */
+.compass-btn .needle {
+  width: 8px; height: 26px; display: block; transform: rotate(var(--needle, 0deg));
+  background: linear-gradient(to bottom, #ff5a5a 0 50%, #e8ecf4 50% 100%);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.compass-btn.on { background: var(--accent); }
+.compass-btn.on .needle { background: linear-gradient(to bottom, #c00 0 50%, #111 50% 100%); }
 #map-tools {
   position: absolute; top: 10px; left: 10px; right: 10px; z-index: 1000;
   display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none;
@@ -198,5 +213,6 @@ main { position: relative; overflow: hidden; min-height: 0; }
   #panel-body { grid-template-columns: 1fr; }
   #panel-handle { cursor: default; }
   #panel-handle .grip { display: none; }
-  #legend { right: auto; left: 10px; top: auto; bottom: 24px; }
+  #legend { right: auto; left: 62px; top: auto; bottom: 26px; }
 }
+#terrain-settings { top: 110px; max-height: calc(100% - 120px); }

@@ -1,6 +1,7 @@
 // 3D-Geländesimulation: Höhenmodell (Terrarium-Kacheln) + OSM-Textur, Schattenwurf der Berge je nach Sonnenstand.
 import { state, subscribe, setLocation, settings } from './state.js';
 import { sunPos, moonPos, moonIllum, dayPath, compassName, fmtTime, fmtDuration } from './astro.js';
+import { requestCompass, watchHeading } from './compass.js';
 
 const $ = (id) => document.getElementById(id);
 const D2R = Math.PI / 180;
@@ -785,6 +786,48 @@ function updateInfo(sp, mp) {
     '<span class="muted" style="font-size:11px">Ziehen: um den Ort drehen · zwei Finger/Mausrad: zoomen · Doppeltippen: Ort wählen</span>';
 }
 
+// ---------- Kompass: Blickrichtung folgt dem Handy ----------
+let compassOn = false;
+let stopHeading = null;
+
+function aimCamera(h) {
+  $('terrain-compass-btn').style.setProperty('--needle', `${-h}deg`);
+  if (!camera || !controls) return;
+  const off = camera.position.clone().sub(controls.target);
+  const horiz = Math.hypot(off.x, off.z) || 1;
+  // Kamera steht dem Blick entgegengesetzt hinter dem Ort
+  off.x = -Math.sin(h * D2R) * horiz;
+  off.z = Math.cos(h * D2R) * horiz;
+  camera.position.copy(controls.target).add(off);
+  controls.update();
+}
+
+async function toggleCompass() {
+  if (compassOn) {
+    stopCompass();
+    return;
+  }
+  const ok = await requestCompass();
+  if (!ok) {
+    alert('Kein Zugriff auf den Kompass (Lagesensor).');
+    return;
+  }
+  compassOn = true;
+  $('terrain-compass-btn').classList.add('on');
+  stopHeading = watchHeading(aimCamera, () => {
+    stopCompass();
+    alert('Dieses Gerät liefert keine Kompassdaten.');
+  });
+}
+
+function stopCompass() {
+  if (stopHeading) stopHeading();
+  stopHeading = null;
+  compassOn = false;
+  $('terrain-compass-btn').classList.remove('on');
+  $('terrain-compass-btn').style.setProperty('--needle', '0deg');
+}
+
 // ---------- Öffentliche Schnittstelle ----------
 async function ensureLoaded() {
   if (!renderer) {
@@ -814,6 +857,7 @@ function locationNearCenter() {
 }
 
 export function initTerrain() {
+  $('terrain-compass-btn').addEventListener('click', toggleCompass);
   $('terrain-settings-btn').addEventListener('click', () => {
     $('terrain-settings').hidden = !$('terrain-settings').hidden;
   });
@@ -870,7 +914,10 @@ export function initTerrain() {
 
 export async function terrainVisible(v) {
   visible = v;
-  if (!v) return;
+  if (!v) {
+    if (compassOn) stopCompass();
+    return;
+  }
   await ensureLoaded();
   resize();
   updatePin();

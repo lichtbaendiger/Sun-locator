@@ -1,6 +1,6 @@
 // Einstieg: Ansichten verdrahten, Tabs umschalten.
 import { initTimebar } from './timebar.js';
-import { initMap, mapVisible, locateGPS } from './mapview.js';
+import { initMap, mapVisible, mapHidden, locateGPS } from './mapview.js';
 import { initCamera, cameraVisible } from './cameraview.js';
 import { initTerrain, terrainVisible } from './terrainview.js';
 
@@ -24,6 +24,7 @@ function show(viewId) {
   cameraVisible(viewId === 'view-camera');
   terrainVisible(viewId === 'view-3d');
   if (viewId === 'view-map') mapVisible();
+  else mapHidden();
   try {
     history.replaceState(null, '', '#' + viewId.replace('view-', ''));
   } catch (e) {

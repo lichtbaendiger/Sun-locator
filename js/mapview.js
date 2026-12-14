@@ -1,6 +1,7 @@
 // Hauptschirm: OpenStreetMap-Karte mit Sonnen-/Mondrichtungen und Datenpanel.
 /* global L */
 import { state, subscribe, setLocation } from './state.js';
+import { requestCompass, watchHeading } from './compass.js';
 import {
   sunPos, moonPos, dayTimes, moonTimes, moonIllum, dayPath, destination, valid,
   fmtTime, fmtAz, fmtAlt, fmtDuration, compassName,
@@ -20,12 +21,13 @@ let map, locMarker, overlay;
 
 export function initMap() {
   const { lat, lng } = state.location;
-  map = L.map('map', { zoomControl: false, attributionControl: true }).setView([lat, lng], 14);
-  L.control.zoom({ position: 'bottomleft' }).addTo(map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende',
-  }).addTo(map);
+  // Zoom-Knöpfe und Quellenangabe liegen ausserhalb der Karte, damit sie beim Drehen aufrecht bleiben
+  map = L.map('map', { zoomControl: false, attributionControl: false }).setView([lat, lng], 14);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+  $('zoom-in').addEventListener('click', () => map.zoomIn());
+  $('zoom-out').addEventListener('click', () => map.zoomOut());
+  $('map-compass-btn').addEventListener('click', toggleCompass);
+  window.addEventListener('resize', () => compassOn && layoutRotation());
 
   overlay = L.layerGroup().addTo(map);
 
@@ -46,6 +48,7 @@ export function initMap() {
   });
 
   map.on('click', (e) => {
+    if (compassOn) return; // in gedrehter Karte keine Ortswahl per Tippen
     setLocation(e.latlng.lat, e.latlng.lng);
     reverseName(e.latlng.lat, e.latlng.lng);
   });
@@ -71,7 +74,8 @@ export function initMap() {
     if (what === 'location') {
       const { lat, lng } = state.location;
       locMarker.setLatLng([lat, lng]);
-      if (!map.getBounds().pad(-0.1).contains([lat, lng])) map.panTo([lat, lng]);
+      if (compassOn) map.setView([lat, lng], map.getZoom(), { animate: false });
+      else if (!map.getBounds().pad(-0.1).contains([lat, lng])) map.panTo([lat, lng]);
     }
     drawOverlay();
     renderPanel();
@@ -83,6 +87,93 @@ export function initMap() {
 
 export function mapVisible() {
   if (map) setTimeout(() => map.invalidateSize(), 50);
+}
+
+// ---------- Kompass: Karte nach Blickrichtung des Handys drehen ----------
+
+let compassOn = false;
+let stopHeading = null;
+let mapHeading = 0;
+
+// Kartenelement auf die Diagonale vergrössern, damit beim Drehen keine Ecken leer bleiben
+function layoutRotation() {
+  const wrap = $('map-wrap');
+  const el = $('map');
+  if (compassOn) {
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    const d = Math.ceil(Math.hypot(w, h));
+    el.classList.add('rotating');
+    el.style.width = `${d}px`;
+    el.style.height = `${d}px`;
+    el.style.left = `${(w - d) / 2}px`;
+    el.style.top = `${(h - d) / 2}px`;
+  } else {
+    el.classList.remove('rotating');
+    el.style.width = el.style.height = el.style.left = el.style.top = el.style.transform = '';
+    el.style.removeProperty('--unrot');
+  }
+  map.invalidateSize({ pan: false });
+  // Beim Ein- und Ausschalten auf den Ort zentrieren (Drehpunkt = Ort)
+  map.setView([state.location.lat, state.location.lng], map.getZoom(), { animate: false });
+  drawOverlay();
+}
+
+function applyHeading(h) {
+  mapHeading = h;
+  const el = $('map');
+  el.style.transform = `rotate(${-h}deg)`;
+  el.style.setProperty('--unrot', `${h}deg`);
+  $('map-compass-btn').style.setProperty('--needle', `${-h}deg`);
+}
+
+function setInteractive(on) {
+  const zoomMode = on ? true : 'center';
+  map.options.touchZoom = zoomMode;
+  map.options.scrollWheelZoom = zoomMode;
+  map.options.doubleClickZoom = zoomMode;
+  if (on) {
+    map.dragging.enable();
+    locMarker.dragging && locMarker.dragging.enable();
+  } else {
+    map.dragging.disable();
+    locMarker.dragging && locMarker.dragging.disable();
+  }
+}
+
+async function toggleCompass() {
+  if (compassOn) {
+    stopCompass();
+    return;
+  }
+  const ok = await requestCompass();
+  if (!ok) {
+    alert('Kein Zugriff auf den Kompass (Lagesensor).');
+    return;
+  }
+  compassOn = true;
+  $('map-compass-btn').classList.add('on');
+  setInteractive(false);
+  layoutRotation();
+  applyHeading(0);
+  stopHeading = watchHeading(applyHeading, () => {
+    stopCompass();
+    alert('Dieses Gerät liefert keine Kompassdaten.');
+  });
+}
+
+function stopCompass() {
+  if (stopHeading) stopHeading();
+  stopHeading = null;
+  compassOn = false;
+  $('map-compass-btn').classList.remove('on');
+  $('map-compass-btn').style.setProperty('--needle', '0deg');
+  setInteractive(true);
+  layoutRotation();
+}
+
+export function mapHidden() {
+  if (compassOn) stopCompass();
 }
 
 // ---------- GPS & Suche ----------
@@ -215,8 +306,9 @@ function drawOverlay() {
   overlay.clearLayers();
   const { lat, lng } = state.location;
   const date = state.date;
-  const size = map.getSize();
-  const R = Math.min(size.x, size.y) * 0.42 * metersPerPixel();
+  // sichtbare Fläche (bei gedrehter Karte ist das Kartenelement grösser)
+  const wrap = $('map-wrap');
+  const R = Math.min(wrap.clientWidth, wrap.clientHeight) * 0.42 * metersPerPixel();
 
   // Horizontkreis
   const circle = [];
@@ -227,7 +319,7 @@ function drawOverlay() {
     overlay.addLayer(
       L.marker(destination(lat, lng, a, R * 1.08), {
         interactive: false,
-        icon: L.divIcon({ className: 'hour-label', html: `<b>${t}</b>`, iconSize: [14, 14], iconAnchor: [5, 7] }),
+        icon: L.divIcon({ className: 'hour-label', html: `<b class="lbl">${t}</b>`, iconSize: [14, 14], iconAnchor: [5, 7] }),
       }),
     );
   }
@@ -254,7 +346,7 @@ function drawOverlay() {
     overlay.addLayer(
       L.marker(pos, {
         interactive: false,
-        icon: L.divIcon({ className: 'hour-label', html: String(p.t.getHours()), iconSize: [16, 12], iconAnchor: [-4, 14] }),
+        icon: L.divIcon({ className: 'hour-label', html: `<span class="lbl">${p.t.getHours()}</span>`, iconSize: [16, 12], iconAnchor: [-4, 14] }),
       }),
     );
   }

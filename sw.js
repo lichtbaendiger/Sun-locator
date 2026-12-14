@@ -1,5 +1,5 @@
 // Service Worker: App-Dateien zwischenspeichern (zuerst Netz, sonst Cache).
-const CACHE = 'sunlocator-v6';
+const CACHE = 'sunlocator-v7';
 const SHELL = [
   './',
   'index.html',
@@ -11,6 +11,7 @@ const SHELL = [
   'js/mapview.js',
   'js/cameraview.js',
   'js/terrainview.js',
+  'js/compass.js',
   'vendor/leaflet/leaflet.js',
   'vendor/leaflet/leaflet.css',
   'vendor/suncalc.js',

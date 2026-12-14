@@ -47,13 +47,21 @@
   <main>
     <!-- Hauptschirm: Karte + Daten -->
     <section id="view-map" class="view active">
-      <div id="map"></div>
+      <div id="map-wrap">
+        <div id="map"></div>
+        <div id="map-zoom">
+          <button id="zoom-in" class="icon-btn" title="Hineinzoomen">+</button>
+          <button id="zoom-out" class="icon-btn" title="Herauszoomen">−</button>
+        </div>
+        <div id="map-attrib">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende</div>
+      </div>
       <div id="map-tools">
         <form id="search-form" autocomplete="off">
           <input id="search-input" type="search" placeholder="Ort suchen …" aria-label="Ort suchen">
           <button type="submit" class="icon-btn" title="Suchen">🔍</button>
         </form>
         <button id="gps-btn" class="icon-btn" title="Mein Standort (GPS)">◎</button>
+        <button id="map-compass-btn" class="icon-btn compass-btn" title="Kompass: Karte zum Handy ausrichten"><span class="needle"></span></button>
         <ul id="search-results" hidden></ul>
       </div>
       <div id="legend">
@@ -103,6 +111,7 @@
       <div id="terrain-container"></div>
       <div id="terrain-info" class="hud"></div>
       <button id="terrain-settings-btn" class="icon-btn hud-btn" title="Einstellungen">⚙</button>
+      <button id="terrain-compass-btn" class="icon-btn hud-btn compass-btn" title="Kompass: Ansicht zum Handy ausrichten" style="top:60px"><span class="needle"></span></button>
       <div id="terrain-settings" class="hud-panel" hidden>
         <label>Gebiet
           <select id="terrain-size">

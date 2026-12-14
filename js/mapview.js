@@ -86,7 +86,13 @@ export function initMap() {
 }
 
 export function mapVisible() {
-  if (map) setTimeout(() => map.invalidateSize(), 50);
+  if (!map) return;
+  setTimeout(() => {
+    map.invalidateSize();
+    // Änderungen, die bei ausgeblendeter Karte passiert sind, jetzt zeichnen
+    drawOverlay();
+    renderPanel();
+  }, 50);
 }
 
 // ---------- Kompass: Karte nach Blickrichtung des Handys drehen ----------
@@ -308,6 +314,8 @@ function drawOverlay() {
   const date = state.date;
   // sichtbare Fläche (bei gedrehter Karte ist das Kartenelement grösser)
   const wrap = $('map-wrap');
+  // Karte ausgeblendet (andere Ansicht aktiv): nicht zeichnen, wird beim Einblenden nachgeholt
+  if (!wrap.clientWidth || !wrap.clientHeight) return;
   const R = Math.min(wrap.clientWidth, wrap.clientHeight) * 0.42 * metersPerPixel();
 
   // Horizontkreis

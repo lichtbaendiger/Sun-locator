@@ -127,6 +127,19 @@ main { position: relative; overflow: hidden; min-height: 0; }
   -webkit-appearance: none; width: 8px; height: 38px; border-radius: 4px; background: #fff; border: 2px solid #000; box-shadow: 0 0 4px #000;
 }
 #time-range::-moz-range-thumb { width: 6px; height: 36px; border-radius: 4px; background: #fff; border: 2px solid #000; }
+#year-wrap { position: relative; margin-top: 2px; }
+#year-range {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 4px 0 0;
+  border-radius: 6px; background: #333; outline: none; display: block;
+}
+#year-range::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 8px; height: 24px; border-radius: 4px; background: #fff; border: 2px solid #000; box-shadow: 0 0 4px #000;
+}
+#year-range::-moz-range-thumb { width: 6px; height: 22px; border-radius: 4px; background: #fff; border: 2px solid #000; }
+#year-months { display: flex; font-size: 10px; color: var(--muted); line-height: 1.6; user-select: none; }
+#year-months span { text-align: center; border-left: 1px solid #ffffff22; overflow: hidden; white-space: nowrap; }
+#year-months span:first-child { border-left: 0; }
+#year-months span.mark { color: var(--accent); font-weight: 700; }
 
 /* Navigation */
 #tabs { display: flex; background: var(--bg2); border-top: 1px solid #000; padding-bottom: env(safe-area-inset-bottom); }

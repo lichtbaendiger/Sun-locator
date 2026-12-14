@@ -29,7 +29,8 @@ mit Bergschatten. Karten: [OpenStreetMap](https://www.openstreetmap.org/copyrigh
 - Anzeige, ob der Standort im Geländeschatten liegt, und wann dort heute tatsächlich direkte Sonne ist
 - Doppeltippen ins Gelände wählt einen neuen Ort
 
-**Zeit:** Auf allen Schirmen über Datum und Schieberegler einstellbar (Farbverlauf = Tag, goldene/blaue Stunde, Nacht);
+**Zeit:** Auf allen Schirmen über Datum und Schieberegler einstellbar (Farbverlauf = Tag, goldene/blaue Stunde, Nacht).
+Darunter ein Jahres-Schieberegler (Farbverlauf = Tageslänge), um bei gleicher Uhrzeit schnell durch die Jahreszeiten zu scrollen;
 „Jetzt“ springt zurück auf die aktuelle Zeit und läuft mit.
 
 ## Nutzung

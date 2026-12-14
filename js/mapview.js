@@ -389,10 +389,13 @@ function renderPanel() {
 
   $('loc-name').textContent = name;
 
-  $('panel-summary').innerHTML = `
-    <span><span class="dot" style="background:var(--sun)"></span> <b>${sp.az.toFixed(0)}° ${compassName(sp.az)}</b> · <b>${sp.alt.toFixed(1)}°</b></span>
-    <span><span class="dot" style="background:var(--moon)"></span> <b>${mp.az.toFixed(0)}° ${compassName(mp.az)}</b> · <b>${mp.alt.toFixed(1)}°</b></span>
-    <span class="muted">↑ ${fmtTime(t.sunrise)} ↓ ${fmtTime(t.sunset)}</span>`;
+  // Feste Spaltenbreiten, damit die Zeile beim Scrollen durch Zeit/Datum nicht springt
+  const cell = (color, p) => `<span class="sum"><span class="dot" style="background:${color}"></span>` +
+    `<b class="n w-az">${p.az.toFixed(0)}°</b><b class="n w-dir">${compassName(p.az)}</b>` +
+    `<b class="n w-alt">${p.alt.toFixed(1)}°</b></span>`;
+  $('panel-summary').innerHTML =
+    cell('var(--sun)', sp) + cell('var(--moon)', mp) +
+    `<span class="sum muted"><span>↑</span><b class="n w-t">${fmtTime(t.sunrise)}</b><span>↓</span><b class="n w-t">${fmtTime(t.sunset)}</b></span>`;
 
   const shadow = sp.alt > 0.5 ? `${(1 / Math.tan((sp.alt * Math.PI) / 180)).toFixed(2)} × Höhe` : '–';
   const polar = t.polar === 'day' ? 'Polartag – Sonne geht nicht unter' : t.polar === 'night' ? 'Polarnacht – Sonne geht nicht auf' : '';
